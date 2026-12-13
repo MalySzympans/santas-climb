@@ -1,0 +1,2251 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wspinaczka Mikołaja</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Czcionka Pixel Art 8-Bit -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Press Start 2P', monospace;
+            background-color: #020617;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-x: hidden;
+        }
+        canvas {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+        .arcade-frame {
+            box-shadow: 0 0 0 4px #1e293b, 0 0 0 8px #b91c1c, 0 0 45px rgba(250, 204, 21, 0.35);
+        }
+        .btn-8bit {
+            box-shadow: inset -3px -3px 0px rgba(0, 0, 0, 0.45), inset 3px 3px 0px rgba(255, 255, 255, 0.25);
+            transition: transform 0.08s ease;
+        }
+        .btn-8bit:active {
+            transform: translateY(2px);
+            box-shadow: inset 2px 2px 0px rgba(0, 0, 0, 0.45);
+        }
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0.25; }
+        }
+        .blink-retro {
+            animation: blink 1.1s infinite;
+        }
+        /* Stylowy pasek przewijania w sklepie */
+        .shop-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .shop-scroll::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        .shop-scroll::-webkit-scrollbar-thumb {
+            background: #f59e0b;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-slate-950 via-indigo-950 to-slate-900 text-white flex flex-col items-center justify-center p-2 sm:p-4">
+
+    <!-- Główny kontener automatu -->
+    <div class="w-full max-w-md flex flex-col gap-2.5">
+
+        <!-- Górny pasek nagłówka i wyników -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/95 border-2 border-amber-400 rounded-lg px-3 py-2 shadow-lg">
+            <div class="flex items-center gap-2">
+                <span class="inline-block w-2.5 h-2.5 bg-amber-400 rounded-xs animate-ping"></span>
+                <h1 id="headerTitle" class="text-[10px] sm:text-xs text-amber-400 tracking-wider drop-shadow">WSPINACZKA MIKOŁAJA</h1>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- Licznik retro -->
+                <div class="bg-slate-950 border-2 border-slate-600 rounded px-2 py-0.5 text-[9px] sm:text-xs tracking-wider flex items-center gap-1.5">
+                    <span class="text-amber-400 font-bold" title="Monety">●<span id="coinDisplay" class="text-amber-300 ml-0.5">0</span></span>
+                    <span class="text-slate-600">|</span>
+                    <span id="recLabel" class="text-slate-400">REK</span>
+                    <span id="highScoreDisplay" class="text-amber-300 font-bold">00000</span>
+                    <span id="scoreDisplay" class="text-white font-bold ml-1">00000</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ramka ekranu gry -->
+        <div class="relative w-full arcade-frame rounded-xl overflow-hidden bg-slate-950">
+            <canvas id="gameCanvas" width="480" height="640"></canvas>
+
+            <!-- Pasek aktywnych mocy OMEGA i ostrzeżenia w trakcie gry -->
+            <div id="hudBadges" class="pointer-events-none absolute top-2 left-2 right-2 flex items-center justify-between gap-2 z-5">
+                <div id="powerupHud" class="flex flex-wrap gap-1.5"></div>
+                <div id="dangerBanner" class="hidden bg-red-600/95 border-2 border-amber-300 text-white text-[9px] px-2 py-1 rounded font-bold animate-bounce shadow-lg">
+                    ⚠️ LAWINA BLISKO!
+                </div>
+            </div>
+
+            <!-- Nakładka: Ekran startowy -->
+            <div id="startOverlay" class="absolute inset-0 bg-slate-950/85 flex flex-col items-center justify-center p-4 text-center z-10">
+                <div class="bg-slate-900/95 border-4 border-amber-400 rounded-xl p-4 sm:p-5 w-full max-w-sm shadow-2xl flex flex-col gap-3">
+                    <h2 id="menuTitle" class="text-sm sm:text-base text-white leading-snug">WSPINACZKA MIKOŁAJA</h2>
+
+                    <!-- Zakładki Menu / Sklep / Ustawienia -->
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button id="tabPlayBtn" type="button" class="btn-8bit bg-red-600 text-white text-[9px] py-2 rounded">
+                            GRAJ
+                        </button>
+                        <button id="tabShopBtn" type="button" class="btn-8bit bg-amber-500 text-slate-950 font-bold text-[9px] py-2 rounded">
+                            SKLEP
+                        </button>
+                        <button id="tabSettingsBtn" type="button" class="btn-8bit bg-slate-700 text-slate-200 font-bold text-[9px] py-2 rounded">
+                            USTAWIENIA
+                        </button>
+                    </div>
+
+                    <!-- Panel zakładki GRAJ -->
+                    <div id="playTabPanel" class="flex flex-col gap-3">
+                        <div class="bg-slate-950/90 border border-slate-700 rounded-lg p-2.5 text-left">
+                            <p id="gameDescText" class="text-[8px] text-slate-300 leading-relaxed">
+                                Uciekaj przed falującą lawiną, wspinając się coraz wyżej! Zbieraj monety, łap prezenty oraz power-upy, unikaj sopli lodu i odblokowuj unikalne skiny w Świątecznej Skrzynce.
+                            </p>
+                        </div>
+                        <p id="controlsHint" class="text-[9px] text-slate-300 leading-relaxed">
+                            ← / → RUCH • SPACJA 2x SKOK • 'E' PAUZA
+                        </p>
+                        <button id="startBtn" type="button" class="btn-8bit bg-gradient-to-r from-red-600 via-amber-500 to-red-600 hover:brightness-110 text-white font-bold text-sm py-2.5 rounded tracking-wider blink-retro">
+                            ZAGRAJ
+                        </button>
+                    </div>
+
+                    <!-- Panel zakładki SKLEP & SKRZYNKI -->
+                    <div id="shopTabPanel" class="hidden flex-col gap-2.5 text-left max-h-[340px] overflow-y-auto shop-scroll pr-1">
+                        <!-- Portfel monet -->
+                        <div class="bg-slate-950 border border-amber-400/70 rounded-lg px-3 py-2 flex items-center justify-between text-[10px]">
+                            <span id="yourCoinsLabel" class="text-slate-300">TWOJE MONETY:</span>
+                            <span class="text-amber-400 font-bold">● <span id="shopCoinDisplay">0</span></span>
+                        </div>
+
+                        <!-- Świąteczna Skrzynka z losowymi skinami -->
+                        <div class="bg-gradient-to-b from-red-950/90 to-slate-950 border-2 border-amber-400 rounded-lg p-3 flex flex-col gap-2 text-center">
+                            <div id="crateTitle" class="text-[10px] text-amber-300 font-bold">🎁 ŚWIĄTECZNA SKRZYNKA OMEGA</div>
+                            <p id="crateDesc" class="text-[8px] text-slate-300 leading-relaxed">
+                                Skiny postaci zdobędziesz <span class="text-amber-300">TYLKO ze skrzynki!</span><br>
+                                Duplikat zwraca <span class="text-amber-300">+10 ●</span> monet.
+                            </p>
+                            <div id="crateAnimationBox" class="bg-slate-900 border border-slate-700 rounded py-2 text-[10px] text-amber-300 font-bold tracking-wider">
+                                [ ? ] GOTOWA DO OTWARCIA
+                            </div>
+                            <button id="openCrateBtn" type="button" class="btn-8bit bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[10px] py-2 rounded">
+                                OTWÓRZ SKRZYNKĘ (20 ●)
+                            </button>
+                        </div>
+
+                        <!-- Komunikat ze sklepu -->
+                        <div id="shopMessage" class="hidden text-[9px] text-center py-1.5 px-2 rounded bg-slate-950 border border-amber-400 text-amber-300"></div>
+
+                        <!-- Skórki postaci (tylko ze skrzynki) -->
+                        <div id="skinsHeader" class="text-[9px] text-amber-300 mt-1">POSTACIE (TYLKO ZE SKRZYNKI)</div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button type="button" data-skin="santa" class="skin-btn btn-8bit bg-red-600 text-white border border-amber-300 rounded p-2 text-[8px] flex flex-col items-center gap-1">
+                                <span class="skin-name">Św. Mikołaj</span>
+                                <span class="skin-status text-amber-200">WYBRANO</span>
+                            </button>
+                            <button type="button" data-skin="elf" class="skin-btn btn-8bit bg-slate-800 text-slate-300 border border-slate-600 rounded p-2 text-[8px] flex flex-col items-center gap-1">
+                                <span class="skin-name">Świąteczny Elf</span>
+                                <span class="skin-status text-amber-400">🔒 SKRZYNKA</span>
+                            </button>
+                            <button type="button" data-skin="grinch" class="skin-btn btn-8bit bg-slate-800 text-slate-300 border border-slate-600 rounded p-2 text-[8px] flex flex-col items-center gap-1">
+                                <span class="skin-name">Zielony Skrzat</span>
+                                <span class="skin-status text-amber-400">🔒 SKRZYNKA</span>
+                            </button>
+                            <button type="button" data-skin="snowman" class="skin-btn btn-8bit bg-slate-800 text-slate-300 border border-slate-600 rounded p-2 text-[8px] flex flex-col items-center gap-1">
+                                <span class="skin-name">Śnieżny Bałwan</span>
+                                <span class="skin-status text-amber-400">🔒 SKRZYNKA</span>
+                            </button>
+                            <button type="button" data-skin="reindeer" class="skin-btn btn-8bit bg-slate-800 text-slate-300 border border-slate-600 rounded p-2 text-[8px] flex flex-col items-center gap-1">
+                                <span class="skin-name">Renifer Rudolf</span>
+                                <span class="skin-status text-amber-400">🔒 SKRZYNKA</span>
+                            </button>
+                            <button type="button" data-skin="ginger" class="skin-btn btn-8bit bg-slate-800 text-slate-300 border border-slate-600 rounded p-2 text-[8px] flex flex-col items-center gap-1">
+                                <span class="skin-name">Pan Pierniczek</span>
+                                <span class="skin-status text-amber-400">🔒 SKRZYNKA</span>
+                            </button>
+                            <button type="button" data-skin="wizard" class="skin-btn btn-8bit bg-slate-800 text-slate-300 border border-slate-600 rounded p-2 text-[8px] flex flex-col items-center gap-1 col-span-2">
+                                <span class="skin-name">Lodowy Mag</span>
+                                <span class="skin-status text-amber-400">🔒 SKRZYNKA</span>
+                            </button>
+                        </div>
+
+                        <!-- Motywy tła -->
+                        <div id="themesHeader" class="text-[9px] text-amber-300 mt-1">MOTYWY TŁA</div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" data-theme="night" class="theme-btn btn-8bit bg-indigo-700 text-white border border-amber-300 rounded p-2 text-[8px] flex flex-col items-center gap-1">
+                                <span class="theme-name">Noc</span>
+                                <span class="theme-status text-amber-200">WYBRANO</span>
+                            </button>
+                            <button type="button" data-theme="sunset" data-price="25" class="theme-btn btn-8bit bg-slate-800 text-slate-300 border border-slate-600 rounded p-2 text-[8px] flex flex-col items-center gap-1">
+                                <span class="theme-name">Zachód</span>
+                                <span class="theme-status text-amber-400">25 ●</span>
+                            </button>
+                            <button type="button" data-theme="aurora" data-price="50" class="theme-btn btn-8bit bg-slate-800 text-slate-300 border border-slate-600 rounded p-2 text-[8px] flex flex-col items-center gap-1">
+                                <span class="theme-name">Zorza</span>
+                                <span class="theme-status text-amber-400">50 ●</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Panel zakładki USTAWIENIA / SETTINGS -->
+                    <div id="settingsTabPanel" class="hidden flex-col gap-3 text-left">
+                        <!-- Wybór języka -->
+                        <div class="bg-slate-950 border border-slate-700 rounded-lg p-3 flex flex-col gap-2">
+                            <span id="langSettingLabel" class="text-[9px] text-amber-300">JĘZYK / LANGUAGE</span>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button id="langPlBtn" type="button" class="btn-8bit bg-amber-400 text-slate-950 font-bold text-[9px] py-2 rounded border border-amber-200">
+                                    🇵🇱 POLSKI
+                                </button>
+                                <button id="langEnBtn" type="button" class="btn-8bit bg-slate-800 text-slate-300 font-bold text-[9px] py-2 rounded border border-slate-600">
+                                    🇬🇧 ENGLISH
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Opcje dźwięku -->
+                        <div class="bg-slate-950 border border-slate-700 rounded-lg p-3 flex flex-col gap-2.5">
+                            <span id="audioSettingLabel" class="text-[9px] text-amber-300">DŹWIĘK 8-BIT / AUDIO</span>
+                            <div class="flex items-center justify-between">
+                                <span id="musicSettingText" class="text-[9px] text-slate-200">MUZYKA (BGM)</span>
+                                <button id="musicBtn" type="button" class="btn-8bit bg-emerald-600 text-white border border-emerald-300 rounded px-3 py-1.5 text-[9px] font-bold">
+                                    ON
+                                </button>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span id="sfxSettingText" class="text-[9px] text-slate-200">EFEKTY (SFX)</span>
+                                <button id="muteBtn" type="button" class="btn-8bit bg-emerald-600 text-white border border-emerald-300 rounded px-3 py-1.5 text-[9px] font-bold">
+                                    ON
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nakładka: Pauza -->
+            <div id="pauseOverlay" class="hidden absolute inset-0 bg-slate-950/80 flex flex-col items-center justify-center p-4 text-center z-10">
+                <div class="bg-slate-900 border-4 border-sky-400 rounded-xl p-5 max-w-xs w-full shadow-2xl flex flex-col gap-3">
+                    <h2 id="pauseTitle" class="text-base text-sky-400">PAUZA</h2>
+                    <p id="pauseHint" class="text-[9px] text-slate-300">WCIŚNIJ 'E' LUB KLIKNIJ PONIŻEJ</p>
+                    <button id="resumeBtn" type="button" class="btn-8bit bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs py-2.5 rounded">
+                        WZNÓW GRĘ
+                    </button>
+                    <button id="pauseMenuBtn" type="button" class="btn-8bit bg-slate-700 hover:bg-slate-600 text-white font-bold text-[10px] py-2 rounded">
+                        POWRÓT DO MENU
+                    </button>
+                </div>
+            </div>
+
+            <!-- Nakładka: Koniec gry -->
+            <div id="gameOverOverlay" class="hidden absolute inset-0 bg-slate-950/85 flex flex-col items-center justify-center p-4 text-center z-10">
+                <div class="bg-slate-900 border-4 border-red-500 rounded-xl p-5 max-w-xs w-full shadow-2xl flex flex-col gap-3">
+                    <h2 id="gameOverTitle" class="text-base text-red-500">KONIEC GRY!</h2>
+                    <p id="gameOverSubtitle" class="text-[10px] text-slate-300 leading-relaxed">LAWINY NIE UDAŁO SIĘ UCIEC</p>
+                    <div class="bg-slate-950 border border-slate-700 rounded-lg p-3 text-[10px] space-y-2">
+                        <div class="flex justify-between">
+                            <span id="altitudeLabel" class="text-slate-400">WYSOKOŚĆ:</span>
+                            <span id="finalScoreDisplay" class="text-white font-bold">00000</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span id="earnedCoinsLabel" class="text-slate-400">ZDOBYTE MONETY:</span>
+                            <span id="earnedCoinsDisplay" class="text-amber-300 font-bold">+0 ●</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span id="recordLabel" class="text-slate-400">REKORD:</span>
+                            <span id="finalHighScoreDisplay" class="text-amber-400 font-bold">00000</span>
+                        </div>
+                        <div id="newRecordBadge" class="hidden text-center text-emerald-400 pt-1">
+                            ★ NOWY REKORD! ★
+                        </div>
+                    </div>
+                    <button id="restartBtn" type="button" class="btn-8bit bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2.5 rounded tracking-wider">
+                        ZAGRAJ PONOWNIE
+                    </button>
+                    <button id="gameOverMenuBtn" type="button" class="btn-8bit bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[10px] py-2 rounded tracking-wider">
+                        MENU GŁÓWNE
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dolny pasek sterowania mobilnego / dotykowego -->
+        <div class="grid grid-cols-3 gap-2">
+            <button id="leftTouchBtn" type="button" class="btn-8bit bg-slate-800 active:bg-slate-700 border-2 border-slate-600 rounded-xl py-3.5 text-center text-xs sm:text-sm text-amber-300 font-bold">
+                ◄ LEWO
+            </button>
+            <button id="doubleJumpBtn" type="button" class="btn-8bit bg-sky-900/90 active:bg-sky-700 border-2 border-sky-400 rounded-xl py-3.5 text-center text-[10px] sm:text-xs text-sky-200 font-bold">
+                ▲ 2x SKOK
+            </button>
+            <button id="rightTouchBtn" type="button" class="btn-8bit bg-slate-800 active:bg-slate-700 border-2 border-slate-600 rounded-xl py-3.5 text-center text-xs sm:text-sm text-amber-300 font-bold">
+                PRAWO ►
+            </button>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = false;
+
+            const WIDTH = 480;
+            const HEIGHT = 640;
+
+            // =========================================================================
+            // 2. STAN SKLEPU, MONET, SKRZYNKI, JĘZYKA I POSTACI (ZAPIS W LOCALSTORAGE)
+            // =========================================================================
+            let totalCoins = 0;
+            let unlockedSkins = ['santa'];
+            let unlockedThemes = ['night'];
+            let currentSkin = 'santa';
+            let currentTheme = 'night';
+            let currentLang = 'pl';
+            let isOpeningCrate = false;
+
+            const I18N = {
+                pl: {
+                    headerTitle: 'WSPINACZKA MIKOŁAJA',
+                    recLabel: 'REK',
+                    dangerBanner: '⚠️ LAWINA BLISKO!',
+                    menuTitle: 'WSPINACZKA MIKOŁAJA',
+                    tabPlay: 'GRAJ',
+                    tabShop: 'SKLEP',
+                    tabSettings: 'USTAWIENIA',
+                    gameDesc: 'Uciekaj przed falującą lawiną, wspinając się coraz wyżej! Zbieraj monety, łap prezenty oraz power-upy, unikaj sopli lodu i odblokowuj unikalne skiny w Świątecznej Skrzynce.',
+                    controlsHint: "← / → RUCH • SPACJA 2x SKOK • 'E' PAUZA",
+                    startBtn: 'ZAGRAJ',
+                    yourCoins: 'TWOJE MONETY:',
+                    crateTitle: '🎁 ŚWIĄTECZNA SKRZYNKA OMEGA',
+                    crateDesc: 'Skiny postaci zdobędziesz <span class="text-amber-300">TYLKO ze skrzynki!</span><br>Duplikat zwraca <span class="text-amber-300">+10 ●</span> monet.',
+                    crateReady: '[ ? ] GOTOWA DO OTWARCIA',
+                    openCrateBtn: 'OTWÓRZ SKRZYNKĘ (20 ●)',
+                    skinsHeader: 'POSTACIE (TYLKO ZE SKRZYNKI)',
+                    themesHeader: 'MOTYWY TŁA',
+                    selected: 'WYBRANO',
+                    unlocked: 'ODBLOKOWANO',
+                    owned: 'POSIADASZ',
+                    lockedCrate: '🔒 SKRZYNKA',
+                    needCoins: (n) => `Potrzebujesz ${n} ● monet!`,
+                    crateNew: (name) => `★ NOWY: ${name}! ★`,
+                    crateNewMsg: (name) => `Odblokowano: ${name}!`,
+                    crateDup: (name) => `DUPLIKAT: ${name} (+10 ●)`,
+                    crateDupMsg: 'Masz już ten skin! Zwrot +10 ● monet.',
+                    crateOnlyMsg: 'Tę postać zdobędziesz tylko ze Świątecznej Skrzynki!',
+                    themeUnlockedMsg: 'Odblokowano nowy motyw tła!',
+                    langLabel: 'JĘZYK / LANGUAGE',
+                    audioLabel: 'DŹWIĘK 8-BIT',
+                    musicText: 'MUZYKA (BGM)',
+                    sfxText: 'EFEKTY (SFX)',
+                    pauseTitle: 'PAUZA',
+                    pauseHint: "WCIŚNIJ 'E' LUB KLIKNIJ PONIŻEJ",
+                    resumeBtn: 'WZNÓW GRĘ',
+                    menuBtn: 'POWRÓT DO MENU',
+                    gameOverTitle: 'KONIEC GRY!',
+                    gameOverSub: 'LAWINY NIE UDAŁO SIĘ UCIEC',
+                    altitudeLabel: 'WYSOKOŚĆ:',
+                    earnedCoinsLabel: 'ZDOBYTE MONETY:',
+                    recordLabel: 'REKORD:',
+                    newRecord: '★ NOWY REKORD! ★',
+                    restartBtn: 'ZAGRAJ PONOWNIE',
+                    mainMenuBtn: 'MENU GŁÓWNE',
+                    leftBtn: '◄ LEWO',
+                    doubleJumpBtn: '▲ 2x SKOK',
+                    rightBtn: 'PRAWO ►',
+                    shieldHud: '🛡️ TARCZA',
+                    magnetPop: 'MAGNES!',
+                    shieldPop: 'TARCZA!',
+                    icicleHitPop: 'SOPEL!',
+                    skins: {
+                        santa: 'Św. Mikołaj',
+                        elf: 'Świąteczny Elf',
+                        grinch: 'Zielony Skrzat',
+                        snowman: 'Śnieżny Bałwan',
+                        reindeer: 'Renifer Rudolf',
+                        ginger: 'Pan Pierniczek',
+                        wizard: 'Lodowy Mag'
+                    },
+                    themes: {
+                        night: 'Noc',
+                        sunset: 'Zachód',
+                        aurora: 'Zorza'
+                    }
+                },
+                en: {
+                    headerTitle: "SANTA'S CLIMB",
+                    recLabel: 'BEST',
+                    dangerBanner: '⚠️ AVALANCHE CLOSE!',
+                    menuTitle: "SANTA'S CLIMB",
+                    tabPlay: 'PLAY',
+                    tabShop: 'SHOP',
+                    tabSettings: 'SETTINGS',
+                    gameDesc: 'Outrun the surging avalanche as you climb higher and higher! Collect coins, grab gifts & power-ups, dodge falling icicles, and unlock unique skins from the Holiday Crate.',
+                    controlsHint: "← / → MOVE • SPACE 2x JUMP • 'E' PAUSE",
+                    startBtn: 'PLAY NOW',
+                    yourCoins: 'YOUR COINS:',
+                    crateTitle: '🎁 OMEGA HOLIDAY CRATE',
+                    crateDesc: 'Unlock character skins <span class="text-amber-300">ONLY from crates!</span><br>Duplicates refund <span class="text-amber-300">+10 ●</span> coins.',
+                    crateReady: '[ ? ] READY TO OPEN',
+                    openCrateBtn: 'OPEN CRATE (20 ●)',
+                    skinsHeader: 'SKINS (CRATE EXCLUSIVE)',
+                    themesHeader: 'BACKGROUNDS',
+                    selected: 'EQUIPPED',
+                    unlocked: 'UNLOCKED',
+                    owned: 'OWNED',
+                    lockedCrate: '🔒 CRATE',
+                    needCoins: (n) => `You need ${n} ● coins!`,
+                    crateNew: (name) => `★ NEW: ${name}! ★`,
+                    crateNewMsg: (name) => `Unlocked: ${name}!`,
+                    crateDup: (name) => `DUPLICATE: ${name} (+10 ●)`,
+                    crateDupMsg: 'Already owned! Refunded +10 ● coins.',
+                    crateOnlyMsg: 'This skin can only be won from the Holiday Crate!',
+                    themeUnlockedMsg: 'New background theme unlocked!',
+                    langLabel: 'LANGUAGE / JĘZYK',
+                    audioLabel: '8-BIT AUDIO',
+                    musicText: 'MUSIC (BGM)',
+                    sfxText: 'SOUND FX (SFX)',
+                    pauseTitle: 'PAUSED',
+                    pauseHint: "PRESS 'E' OR CLICK BELOW",
+                    resumeBtn: 'RESUME',
+                    menuBtn: 'MAIN MENU',
+                    gameOverTitle: 'GAME OVER!',
+                    gameOverSub: 'CAUGHT BY THE AVALANCHE',
+                    altitudeLabel: 'ALTITUDE:',
+                    earnedCoinsLabel: 'COINS EARNED:',
+                    recordLabel: 'HIGH SCORE:',
+                    newRecord: '★ NEW RECORD! ★',
+                    restartBtn: 'PLAY AGAIN',
+                    mainMenuBtn: 'MAIN MENU',
+                    leftBtn: '◄ LEFT',
+                    doubleJumpBtn: '▲ 2x JUMP',
+                    rightBtn: 'RIGHT ►',
+                    shieldHud: '🛡️ SHIELD',
+                    magnetPop: 'MAGNET!',
+                    shieldPop: 'SHIELD!',
+                    icicleHitPop: 'ICICLE!',
+                    skins: {
+                        santa: 'Santa Claus',
+                        elf: 'Holiday Elf',
+                        grinch: 'Green Goblin',
+                        snowman: 'Snowman',
+                        reindeer: 'Rudolph',
+                        ginger: 'Gingerbread',
+                        wizard: 'Ice Wizard'
+                    },
+                    themes: {
+                        night: 'Night',
+                        sunset: 'Sunset',
+                        aurora: 'Aurora'
+                    }
+                }
+            };
+
+            const ALL_CRATE_SKINS = [
+                { id: 'elf' },
+                { id: 'grinch' },
+                { id: 'snowman' },
+                { id: 'reindeer' },
+                { id: 'ginger' },
+                { id: 'wizard' }
+            ];
+
+            function t() {
+                return I18N[currentLang] || I18N.pl;
+            }
+
+            function applyLanguage() {
+                const tr = t();
+                document.getElementById('headerTitle').textContent = tr.headerTitle;
+                document.getElementById('recLabel').textContent = tr.recLabel;
+                document.getElementById('dangerBanner').textContent = tr.dangerBanner;
+                document.getElementById('menuTitle').textContent = tr.menuTitle;
+                document.getElementById('tabPlayBtn').textContent = tr.tabPlay;
+                document.getElementById('tabShopBtn').textContent = tr.tabShop;
+                document.getElementById('tabSettingsBtn').textContent = tr.tabSettings;
+                document.getElementById('gameDescText').textContent = tr.gameDesc;
+                document.getElementById('controlsHint').textContent = tr.controlsHint;
+                document.getElementById('startBtn').textContent = tr.startBtn;
+                document.getElementById('yourCoinsLabel').textContent = tr.yourCoins;
+                document.getElementById('crateTitle').textContent = tr.crateTitle;
+                document.getElementById('crateDesc').innerHTML = tr.crateDesc;
+                if (!isOpeningCrate) {
+                    document.getElementById('crateAnimationBox').textContent = tr.crateReady;
+                }
+                document.getElementById('openCrateBtn').textContent = tr.openCrateBtn;
+                document.getElementById('skinsHeader').textContent = tr.skinsHeader;
+                document.getElementById('themesHeader').textContent = tr.themesHeader;
+                document.getElementById('langSettingLabel').textContent = tr.langLabel;
+                document.getElementById('audioSettingLabel').textContent = tr.audioLabel;
+                document.getElementById('musicSettingText').textContent = tr.musicText;
+                document.getElementById('sfxSettingText').textContent = tr.sfxText;
+                document.getElementById('pauseTitle').textContent = tr.pauseTitle;
+                document.getElementById('pauseHint').textContent = tr.pauseHint;
+                document.getElementById('resumeBtn').textContent = tr.resumeBtn;
+                document.getElementById('pauseMenuBtn').textContent = tr.menuBtn;
+                document.getElementById('gameOverTitle').textContent = tr.gameOverTitle;
+                document.getElementById('gameOverSubtitle').textContent = tr.gameOverSub;
+                document.getElementById('altitudeLabel').textContent = tr.altitudeLabel;
+                document.getElementById('earnedCoinsLabel').textContent = tr.earnedCoinsLabel;
+                document.getElementById('recordLabel').textContent = tr.recordLabel;
+                document.getElementById('newRecordBadge').textContent = tr.newRecord;
+                document.getElementById('restartBtn').textContent = tr.restartBtn;
+                document.getElementById('gameOverMenuBtn').textContent = tr.mainMenuBtn;
+                document.getElementById('leftTouchBtn').textContent = tr.leftBtn;
+                document.getElementById('doubleJumpBtn').textContent = tr.doubleJumpBtn;
+                document.getElementById('rightTouchBtn').textContent = tr.rightBtn;
+
+                const langPlBtn = document.getElementById('langPlBtn');
+                const langEnBtn = document.getElementById('langEnBtn');
+                if (currentLang === 'pl') {
+                    langPlBtn.className = 'btn-8bit bg-amber-400 text-slate-950 font-bold text-[9px] py-2 rounded border border-amber-200';
+                    langEnBtn.className = 'btn-8bit bg-slate-800 text-slate-300 font-bold text-[9px] py-2 rounded border border-slate-600';
+                } else {
+                    langEnBtn.className = 'btn-8bit bg-amber-400 text-slate-950 font-bold text-[9px] py-2 rounded border border-amber-200';
+                    langPlBtn.className = 'btn-8bit bg-slate-800 text-slate-300 font-bold text-[9px] py-2 rounded border border-slate-600';
+                }
+
+                updateShopUI();
+            }
+
+            function loadShopData() {
+                try {
+                    const savedCoins = parseInt(localStorage.getItem('santa_climb_coins') || '0', 10);
+                    totalCoins = isNaN(savedCoins) ? 0 : savedCoins;
+
+                    const sSkins = JSON.parse(localStorage.getItem('santa_climb_skins') || '["santa"]');
+                    if (Array.isArray(sSkins) && sSkins.length > 0) unlockedSkins = sSkins;
+
+                    const sThemes = JSON.parse(localStorage.getItem('santa_climb_themes') || '["night"]');
+                    if (Array.isArray(sThemes) && sThemes.length > 0) unlockedThemes = sThemes;
+
+                    const savedSkin = localStorage.getItem('santa_climb_current_skin');
+                    if (savedSkin && unlockedSkins.includes(savedSkin)) currentSkin = savedSkin;
+
+                    const savedTheme = localStorage.getItem('santa_climb_current_theme');
+                    if (savedTheme && unlockedThemes.includes(savedTheme)) currentTheme = savedTheme;
+
+                    const savedLang = localStorage.getItem('santa_climb_lang');
+                    if (savedLang === 'pl' || savedLang === 'en') currentLang = savedLang;
+                } catch (e) {}
+            }
+
+            function saveShopData() {
+                try {
+                    localStorage.setItem('santa_climb_coins', String(totalCoins));
+                    localStorage.setItem('santa_climb_skins', JSON.stringify(unlockedSkins));
+                    localStorage.setItem('santa_climb_themes', JSON.stringify(unlockedThemes));
+                    localStorage.setItem('santa_climb_current_skin', currentSkin);
+                    localStorage.setItem('santa_climb_current_theme', currentTheme);
+                    localStorage.setItem('santa_climb_lang', currentLang);
+                } catch (e) {}
+            }
+
+            function updateShopUI() {
+                const tr = t();
+                const coinEl = document.getElementById('coinDisplay');
+                const shopCoinEl = document.getElementById('shopCoinDisplay');
+                if (coinEl) coinEl.textContent = String(totalCoins);
+                if (shopCoinEl) shopCoinEl.textContent = String(totalCoins);
+
+                document.querySelectorAll('.skin-btn').forEach(btn => {
+                    const skinId = btn.dataset.skin;
+                    const nameEl = btn.querySelector('.skin-name');
+                    const statusEl = btn.querySelector('.skin-status');
+                    if (nameEl && tr.skins[skinId]) nameEl.textContent = tr.skins[skinId];
+
+                    const isOwned = unlockedSkins.includes(skinId);
+                    const isSelected = currentSkin === skinId;
+
+                    btn.classList.remove('bg-red-600', 'bg-emerald-700', 'bg-slate-800', 'text-white', 'text-slate-300', 'border-amber-300', 'border-slate-600');
+                    if (isSelected) {
+                        btn.classList.add('bg-red-600', 'text-white', 'border-amber-300');
+                        statusEl.textContent = tr.selected;
+                        statusEl.className = 'skin-status text-amber-200';
+                    } else if (isOwned) {
+                        btn.classList.add('bg-emerald-700', 'text-white', 'border-slate-600');
+                        statusEl.textContent = tr.unlocked;
+                        statusEl.className = 'skin-status text-emerald-200';
+                    } else {
+                        btn.classList.add('bg-slate-800', 'text-slate-300', 'border-slate-600');
+                        statusEl.textContent = tr.lockedCrate;
+                        statusEl.className = 'skin-status text-amber-400';
+                    }
+                });
+
+                document.querySelectorAll('.theme-btn').forEach(btn => {
+                    const themeId = btn.dataset.theme;
+                    const nameEl = btn.querySelector('.theme-name');
+                    if (nameEl && tr.themes[themeId]) nameEl.textContent = tr.themes[themeId];
+
+                    const price = parseInt(btn.dataset.price || '0', 10);
+                    const statusEl = btn.querySelector('.theme-status');
+                    const isOwned = unlockedThemes.includes(themeId);
+                    const isSelected = currentTheme === themeId;
+
+                    btn.classList.remove('bg-indigo-700', 'bg-emerald-700', 'bg-slate-800', 'text-white', 'text-slate-300', 'border-amber-300', 'border-slate-600');
+                    if (isSelected) {
+                        btn.classList.add('bg-indigo-700', 'text-white', 'border-amber-300');
+                        statusEl.textContent = tr.selected;
+                        statusEl.className = 'theme-status text-amber-200';
+                    } else if (isOwned) {
+                        btn.classList.add('bg-emerald-700', 'text-white', 'border-slate-600');
+                        statusEl.textContent = tr.owned;
+                        statusEl.className = 'theme-status text-emerald-200';
+                    } else {
+                        btn.classList.add('bg-slate-800', 'text-slate-300', 'border-slate-600');
+                        statusEl.textContent = `${price} ●`;
+                        statusEl.className = 'theme-status text-amber-400';
+                    }
+                });
+            }
+
+            let shopMsgTimeout = null;
+            function showShopMessage(text) {
+                const msgEl = document.getElementById('shopMessage');
+                if (!msgEl) return;
+                msgEl.textContent = text;
+                msgEl.classList.remove('hidden');
+                clearTimeout(shopMsgTimeout);
+                shopMsgTimeout = setTimeout(() => {
+                    msgEl.classList.add('hidden');
+                }, 2600);
+            }
+
+            // =========================================================================
+            // 3. DEFINICJE SPRITE'ÓW PIXEL ART 8-BIT
+            // =========================================================================
+            const PALETTE = {
+                '.': null,
+                'R': '#ef4444', // Czerwony strój
+                'D': '#991b1b', // Ciemny czerwony
+                'W': '#ffffff', // Śnieżna biel
+                'S': '#fed7aa', // Skóra
+                'B': '#0f172a', // Czarny kontur / buty / oczy
+                'Y': '#facc15', // Złota klamra / gwiazdka
+                'G': '#22c55e', // Zielony
+                'E': '#15803d', // Ciemny zielony
+                'O': '#f97316', // Marchewkowy pomarańczowy
+                'C': '#92400e', // Brąz piernika / renifera
+                'L': '#d97706', // Jasny brąz
+                'M': '#38bdf8', // Magiczny błękit
+                'N': '#1d4ed8'  // Ciemny niebieski
+            };
+
+            const SANTA_SPRITE = [
+                "....RRRR....",
+                "...RRRRRR...",
+                "..RRRRRRRRW.",
+                "..WWWWWWWW..",
+                "..SSBSBSSS..",
+                "..SSSSSSSS..",
+                "..WWWWWWWW..",
+                "...WWWWWW...",
+                "..RRRRRRRR..",
+                ".RRRRRRRRRR.",
+                ".WRRYYYYRRW.",
+                "..RRRRRRRR..",
+                "..RRRRRRRR..",
+                "..RR....RR..",
+                ".BBB....BBB."
+            ];
+
+            const ELF_SPRITE = [
+                "....GGGG....",
+                "...GGGGGG...",
+                "..GGGGGGGGY.",
+                "..WWWWWWWW..",
+                "..SSBSBSSS..",
+                "..SSSSSSSS..",
+                "..GGGGGGGG..",
+                ".GGGGGGGGGG.",
+                ".WGGYYYYGGW.",
+                "..GGGGGGGG..",
+                "..RRRRRRRR..",
+                "..RR....RR..",
+                ".BBB....BBB."
+            ];
+
+            const GRINCH_SPRITE = [
+                "....RRRR....",
+                "...RRRRRR...",
+                "..RRRRRRRRW.",
+                "..WWWWWWWW..",
+                "..GGBGBGGG..",
+                "..GGGGGGGG..",
+                "..GGGGGGGG..",
+                "..RRRRRRRR..",
+                ".RRRRRRRRRR.",
+                ".WRRYYYYRRW.",
+                "..GGGGGGGG..",
+                "..GG....GG..",
+                ".EEE....EEE."
+            ];
+
+            const SNOWMAN_SPRITE = [
+                "....BBBB....",
+                "...BBBBBB...",
+                "..BBBBBBBB..",
+                "...WWWWWW...",
+                "..WWBWBWWW..",
+                "..WWWOOOOW..",
+                "...WWWWWW...",
+                "..RRRRRRRR..",
+                "..WWWWWWWW..",
+                ".WWWWBWWWWW.",
+                ".WWWWBWWWWW.",
+                "..WWWWWWWW..",
+                "..WWWWWWWW..",
+                "...WWWWWW...",
+                "..BBBBBBBB.."
+            ];
+
+            const REINDEER_SPRITE = [
+                ".Y..Y..Y..Y.",
+                "..YY....YY..",
+                "...CCCCCC...",
+                "..CCBCBCLL..",
+                "..CCCCRRLL..",
+                "...CCCCCC...",
+                "..RRRRRRRR..",
+                "..CCCCCCCC..",
+                ".CCCCCCCCCC.",
+                ".WCCYYYYCCW.",
+                "..CCCCCCCC..",
+                "..CC....CC..",
+                ".BBB....BBB."
+            ];
+
+            const GINGER_SPRITE = [
+                "....LLLL....",
+                "...LLLLLL...",
+                "..LLBLBLLL..",
+                "..LLWWWWLL..",
+                "...LLLLLL...",
+                "..WWWWWWWW..",
+                ".LLLLRLLLLL.",
+                ".LLLLGLLLLL.",
+                ".WLLLRLLLLW.",
+                "..LLLLLLLL..",
+                "..WWWWWWWW..",
+                "..LL....LL..",
+                ".CCC....CCC."
+            ];
+
+            const WIZARD_SPRITE = [
+                ".....MM.....",
+                "....MMMM....",
+                "...MMYMMM...",
+                "..MMMMMMMM..",
+                ".NNNNNNNNNN.",
+                "..SSBSBSSS..",
+                "..WWWWWWWW..",
+                ".WWWWWWWWWW.",
+                ".MMMMMMMMMM.",
+                "WMMMYYYYMMMW",
+                ".MMMMMMMMMM.",
+                "..MMMMMMMM..",
+                "..MM....MM..",
+                ".NNN....NNN."
+            ];
+
+            const COIN_SPRITE = [
+                "..YYYY..",
+                ".YYYYYY.",
+                "YYWYYYYY",
+                "YYWYYYYY",
+                "YYWYYYYY",
+                "YYWYYYYY",
+                ".YYYYYY.",
+                "..YYYY.."
+            ];
+
+            const GIFT_BONUS_SPRITE = [
+                ".YY.YY.",
+                "YYYYYYY",
+                "RRRYRRR",
+                "RRRYRRR",
+                "YYYYYYY",
+                "RRRYRRR",
+                "RRRYRRR"
+            ];
+
+            const JETPACK_SPRITE = [
+                ".RR.RR.",
+                "RWW.WWR",
+                "RYY.YYR",
+                "RRR.RRR",
+                "RWW.WWR",
+                ".OO.OO.",
+                ".YY.YY."
+            ];
+
+            const MAGNET_SPRITE = [
+                "WW...WW",
+                "RR...RR",
+                "RR...RR",
+                "RR...RR",
+                "RRRRRRR",
+                ".RRRRR."
+            ];
+
+            const SHIELD_SPRITE = [
+                ".BBBBB.",
+                "BWWWWWB",
+                "BWBBBWB",
+                "BWWWWWB",
+                ".BWWWB.",
+                "..BWB..",
+                "...B..."
+            ];
+
+            function drawSprite(ctx, matrix, x, y, scale, flipX = false) {
+                const h = matrix.length;
+                const w = matrix[0].length;
+                for (let row = 0; row < h; row++) {
+                    const line = matrix[row];
+                    for (let col = 0; col < w; col++) {
+                        const char = line[col];
+                        const color = PALETTE[char];
+                        if (!color) continue;
+                        const drawCol = flipX ? (w - 1 - col) : col;
+                        ctx.fillStyle = color;
+                        ctx.fillRect(
+                            Math.round(x + drawCol * scale),
+                            Math.round(y + row * scale),
+                            scale,
+                            scale
+                        );
+                    }
+                }
+            }
+
+            // =========================================================================
+            // 4. ELEMENTY DOM I STAN GRY
+            // =========================================================================
+            const scoreDisplay = document.getElementById('scoreDisplay');
+            const highScoreDisplay = document.getElementById('highScoreDisplay');
+            const startOverlay = document.getElementById('startOverlay');
+            const pauseOverlay = document.getElementById('pauseOverlay');
+            const gameOverOverlay = document.getElementById('gameOverOverlay');
+            const finalScoreDisplay = document.getElementById('finalScoreDisplay');
+            const finalHighScoreDisplay = document.getElementById('finalHighScoreDisplay');
+            const earnedCoinsDisplay = document.getElementById('earnedCoinsDisplay');
+            const newRecordBadge = document.getElementById('newRecordBadge');
+
+            const startBtn = document.getElementById('startBtn');
+            const restartBtn = document.getElementById('restartBtn');
+            const resumeBtn = document.getElementById('resumeBtn');
+            const pauseMenuBtn = document.getElementById('pauseMenuBtn');
+            const gameOverMenuBtn = document.getElementById('gameOverMenuBtn');
+            const muteBtn = document.getElementById('muteBtn');
+            const musicBtn = document.getElementById('musicBtn');
+            const leftTouchBtn = document.getElementById('leftTouchBtn');
+            const rightTouchBtn = document.getElementById('rightTouchBtn');
+            const doubleJumpBtn = document.getElementById('doubleJumpBtn');
+            const powerupHud = document.getElementById('powerupHud');
+            const dangerBanner = document.getElementById('dangerBanner');
+
+            function getSavedHighScore() {
+                try {
+                    return parseInt(localStorage.getItem('santa_climb_highscore') || '0', 10) || 0;
+                } catch (e) {
+                    return 0;
+                }
+            }
+
+            function saveHighScore(val) {
+                try {
+                    localStorage.setItem('santa_climb_highscore', String(val));
+                } catch (e) {}
+            }
+
+            // Stan rozgrywki
+            let gameState = 'START'; // 'START' | 'PLAYING' | 'PAUSED' | 'GAMEOVER'
+            let score = 0;
+            let bonusScore = 0;
+            let runCoins = 0;
+            let maxAltitude = 0;
+            let highScore = getSavedHighScore();
+            let lastTimestamp = 0;
+            let screenShake = 0;
+            let comboCount = 0;
+            let lastBounceY = HEIGHT;
+
+            highScoreDisplay.textContent = String(highScore).padStart(5, '0');
+
+            // Sterowanie poziome
+            const keys = { left: false, right: false };
+
+            // Gracz (Mikołaj)
+            const PLAYER_SCALE = 3;
+            const PLAYER_W = 12 * PLAYER_SCALE; // 36 px
+            const PLAYER_H = 15 * PLAYER_SCALE; // 45 px
+
+            const player = {
+                x: WIDTH / 2 - PLAYER_W / 2,
+                y: HEIGHT - 40 - PLAYER_H,
+                vx: 0,
+                vy: 0,
+                facingLeft: false,
+                gravity: 1380,
+                jumpVelocity: -640,
+                springVelocity: -960,
+                moveSpeed: 310,
+                hasDoubleJump: true,
+                squashX: 1,
+                squashY: 1,
+                jetpackTimer: 0,
+                magnetTimer: 0,
+                hasShield: false,
+                stunTimer: 0
+            };
+
+            function triggerDoubleJump() {
+                if (gameState !== 'PLAYING') return;
+                if (!player.hasDoubleJump || player.jetpackTimer > 0 || player.stunTimer > 0) return;
+
+                player.hasDoubleJump = false;
+                player.vy = player.jumpVelocity * 0.92;
+                player.squashX = 0.78;
+                player.squashY = 1.26;
+                audio.playDoubleJump();
+                spawnParticles(player.x + PLAYER_W / 2, player.y + PLAYER_H, '#38bdf8', 12);
+                updateDoubleJumpUI();
+            }
+
+            function updateDoubleJumpUI() {
+                if (!doubleJumpBtn) return;
+                if (player.hasDoubleJump) {
+                    doubleJumpBtn.classList.remove('opacity-45', 'border-slate-600', 'text-slate-400');
+                    doubleJumpBtn.classList.add('border-sky-400', 'text-sky-200');
+                } else {
+                    doubleJumpBtn.classList.add('opacity-45', 'border-slate-600', 'text-slate-400');
+                    doubleJumpBtn.classList.remove('border-sky-400', 'text-sky-200');
+                }
+            }
+
+            // Kamera i lawina
+            let cameraY = 0;
+            let avalancheY = HEIGHT + 40;
+            let avalancheSpeed = 68;
+
+            // Tło: gwiazdy, choinki w oddali i płatki śniegu
+            const stars = Array.from({ length: 42 }, () => ({
+                x: Math.random() * WIDTH,
+                y: Math.random() * HEIGHT,
+                size: Math.random() < 0.7 ? 2 : 3,
+                blink: Math.random() * Math.PI * 2
+            }));
+
+            const snowflakes = Array.from({ length: 50 }, () => ({
+                x: Math.random() * WIDTH,
+                y: Math.random() * HEIGHT,
+                size: Math.random() < 0.6 ? 2 : 4,
+                vy: 30 + Math.random() * 65,
+                vx: -15 + Math.random() * 30
+            }));
+
+            // Platformy, monety, power-upy, sople, wyskakujące teksty i cząsteczki
+            let platforms = [];
+            let coins = [];
+            let powerups = [];
+            let icicles = [];
+            let icicleSpawnTimer = 2.4;
+            let floatingTexts = [];
+            let particles = [];
+            let highestPlatformY = HEIGHT;
+            let lastSolidPlatformX = WIDTH / 2 - 39;
+
+            function addFloatingText(x, y, text, color = '#facc15') {
+                floatingTexts.push({
+                    x,
+                    y,
+                    text,
+                    color,
+                    life: 0.95
+                });
+            }
+
+            function triggerShake(intensity = 6) {
+                screenShake = Math.max(screenShake, intensity);
+            }
+
+            function spawnParticles(x, y, color, count = 10) {
+                for (let i = 0; i < count; i++) {
+                    particles.push({
+                        x,
+                        y,
+                        vx: (Math.random() - 0.5) * 200,
+                        vy: (Math.random() - 0.8) * 190,
+                        size: Math.random() < 0.5 ? 3 : 5,
+                        color,
+                        life: 0.35 + Math.random() * 0.3
+                    });
+                }
+            }
+
+            function spawnPlatform(y) {
+                const difficulty = Math.min(1, maxAltitude / 6200);
+                const platW = Math.max(52, Math.round(78 - difficulty * 24));
+                const platH = 14;
+
+                const maxHorizontalStep = 95 + difficulty * 35;
+                const deltaX = (Math.random() * 2 - 1) * maxHorizontalStep;
+                let x = lastSolidPlatformX + deltaX;
+                if (x < 10) x = 10 + Math.random() * 24;
+                if (x > WIDTH - platW - 10) x = WIDTH - platW - 10 - Math.random() * 24;
+
+                const roll = Math.random();
+                let type = 'NORMAL';
+                if (roll < 0.22 + difficulty * 0.14) {
+                    type = 'FRAGILE';
+                } else if (roll < 0.30 + difficulty * 0.06) {
+                    type = 'SPRING';
+                } else if (roll < 0.54 + difficulty * 0.22) {
+                    type = 'MOVING';
+                }
+
+                if (type !== 'FRAGILE') {
+                    lastSolidPlatformX = x;
+                }
+
+                const hasGift = (type === 'NORMAL' || type === 'MOVING') && Math.random() < 0.12;
+
+                if (!hasGift && (type === 'NORMAL' || type === 'MOVING') && Math.random() < 0.02) {
+                    const pRoll = Math.random();
+                    const pType = pRoll < 0.36 ? 'JETPACK' : (pRoll < 0.72 ? 'MAGNET' : 'SHIELD');
+                    powerups.push({
+                        x: x + platW / 2 - 10,
+                        y: y - 24,
+                        size: 21,
+                        type: pType,
+                        collected: false,
+                        bobPhase: Math.random() * Math.PI * 2
+                    });
+                } else if (!hasGift && Math.random() < 0.52) {
+                    const coinCount = Math.random() < 0.3 ? 2 : 1;
+                    for (let c = 0; c < coinCount; c++) {
+                        coins.push({
+                            x: x + platW / 2 - 9 + (c - (coinCount - 1) / 2) * 24,
+                            y: y - 26 - (coinCount > 1 ? c * 10 : 0),
+                            size: 18,
+                            collected: false,
+                            bobPhase: Math.random() * Math.PI * 2
+                        });
+                    }
+                }
+
+                platforms.push({
+                    x,
+                    y,
+                    width: platW,
+                    height: platH,
+                    type,
+                    vx: type === 'MOVING' ? (Math.random() < 0.5 ? 1 : -1) * (88 + difficulty * 95) : 0,
+                    broken: false,
+                    hasGift
+                });
+            }
+
+            // =========================================================================
+            // 4A. SYNTEZATOR DŹWIĘKOWY 8-BIT (WEB AUDIO API)
+            // =========================================================================
+            const audio = {
+                ctx: null,
+                muted: false,
+                musicMuted: false,
+                bgmInterval: null,
+                stepIndex: 0,
+
+                init() {
+                    try {
+                        if (!this.ctx) {
+                            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                            if (AudioCtx) {
+                                this.ctx = new AudioCtx();
+                            }
+                        }
+                        if (this.ctx && this.ctx.state === 'suspended') {
+                            this.ctx.resume().catch(() => {});
+                        }
+                    } catch (e) {}
+                },
+
+                playTone(freq, duration, type = 'square', volume = 0.09, delay = 0, slideTo = null) {
+                    if (this.muted) return;
+                    this.init();
+                    if (!this.ctx) return;
+
+                    try {
+                        const now = this.ctx.currentTime + delay;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = type;
+                        osc.frequency.setValueAtTime(freq, now);
+                        if (slideTo) {
+                            osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + duration);
+                        }
+                        gain.gain.setValueAtTime(Math.max(0.0001, volume), now);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + duration + 0.01);
+                    } catch (e) {}
+                },
+
+                playJump() {
+                    this.playTone(260, 0.11, 'square', 0.09, 0, 540);
+                },
+
+                playDoubleJump() {
+                    this.playTone(440, 0.08, 'triangle', 0.12, 0, 660);
+                    this.playTone(660, 0.11, 'square', 0.09, 0.05, 920);
+                },
+
+                playSpring() {
+                    this.playTone(220, 0.18, 'square', 0.11, 0, 880);
+                },
+
+                playBreak() {
+                    this.playTone(190, 0.08, 'sawtooth', 0.10, 0, 80);
+                },
+
+                playCoin() {
+                    this.playTone(987.77, 0.07, 'square', 0.09, 0);
+                    this.playTone(1318.51, 0.12, 'square', 0.09, 0.06);
+                },
+
+                playGift() {
+                    this.playTone(523.25, 0.08, 'square', 0.09, 0);
+                    this.playTone(659.25, 0.08, 'square', 0.09, 0.07);
+                    this.playTone(783.99, 0.08, 'square', 0.09, 0.14);
+                    this.playTone(1046.50, 0.18, 'square', 0.10, 0.21);
+                },
+
+                playPowerup() {
+                    this.playTone(392.00, 0.07, 'square', 0.10, 0);
+                    this.playTone(523.25, 0.07, 'square', 0.10, 0.06);
+                    this.playTone(659.25, 0.07, 'square', 0.10, 0.12);
+                    this.playTone(783.99, 0.14, 'square', 0.11, 0.18);
+                },
+
+                playShieldSave() {
+                    this.playTone(330, 0.09, 'sawtooth', 0.11, 0, 660);
+                    this.playTone(660, 0.16, 'square', 0.11, 0.08, 990);
+                },
+
+                playCrateTick() {
+                    this.playTone(740, 0.04, 'square', 0.07, 0);
+                },
+
+                playCrateWin() {
+                    this.playTone(587.33, 0.08, 'square', 0.10, 0);
+                    this.playTone(783.99, 0.08, 'square', 0.10, 0.08);
+                    this.playTone(987.77, 0.08, 'square', 0.10, 0.16);
+                    this.playTone(1174.66, 0.22, 'square', 0.11, 0.24);
+                },
+
+                playGameOver() {
+                    this.playTone(392.00, 0.14, 'sawtooth', 0.11, 0, 311.13);
+                    this.playTone(311.13, 0.14, 'sawtooth', 0.11, 0.14, 233.08);
+                    this.playTone(233.08, 0.28, 'sawtooth', 0.12, 0.28, 130.81);
+                },
+
+                startMusic() {
+                    if (this.musicMuted || this.bgmInterval) return;
+                    this.init();
+
+                    // Świąteczny motyw Jingle Bells 8-bit + linia basu
+                    const melody = [
+                        659.25, 659.25, 659.25, 0,
+                        659.25, 659.25, 659.25, 0,
+                        659.25, 783.99, 523.25, 587.33,
+                        659.25, 0, 0, 0,
+                        698.46, 698.46, 698.46, 698.46,
+                        698.46, 659.25, 659.25, 659.25,
+                        659.25, 587.33, 587.33, 659.25,
+                        587.33, 0, 783.99, 0
+                    ];
+                    const bass = [
+                        130.81, 0, 196.00, 0,
+                        130.81, 0, 196.00, 0,
+                        130.81, 0, 196.00, 0,
+                        130.81, 0, 196.00, 0,
+                        174.61, 0, 130.81, 0,
+                        130.81, 0, 196.00, 0,
+                        146.83, 0, 196.00, 0,
+                        130.81, 0, 196.00, 0
+                    ];
+
+                    this.bgmInterval = setInterval(() => {
+                        if (this.musicMuted || gameState !== 'PLAYING') return;
+                        this.init();
+                        if (!this.ctx) return;
+
+                        const idx = this.stepIndex % melody.length;
+                        const leadFreq = melody[idx];
+                        const bassFreq = bass[idx];
+
+                        if (leadFreq > 0) {
+                            this.playMusicNote(leadFreq, 0.14, 'square', 0.045);
+                        }
+                        if (bassFreq > 0) {
+                            this.playMusicNote(bassFreq, 0.18, 'triangle', 0.065);
+                        }
+                        this.stepIndex++;
+                    }, 185);
+                },
+
+                playMusicNote(freq, duration, type, volume) {
+                    if (!this.ctx || this.musicMuted) return;
+                    try {
+                        const now = this.ctx.currentTime;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = type;
+                        osc.frequency.setValueAtTime(freq, now);
+                        gain.gain.setValueAtTime(Math.max(0.0001, volume), now);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + duration + 0.01);
+                    } catch (e) {}
+                },
+
+                stopMusic() {
+                    if (this.bgmInterval) {
+                        clearInterval(this.bgmInterval);
+                        this.bgmInterval = null;
+                    }
+                }
+            };
+
+            function initLevel() {
+                platforms = [];
+                coins = [];
+                powerups = [];
+                icicles = [];
+                icicleSpawnTimer = 2.2;
+                floatingTexts = [];
+                particles = [];
+                cameraY = 0;
+                maxAltitude = 0;
+                bonusScore = 0;
+                runCoins = 0;
+                score = 0;
+                screenShake = 0;
+                comboCount = 0;
+                lastBounceY = HEIGHT;
+
+                player.jumpVelocity = -635;
+                player.springVelocity = -940;
+                player.squashX = 1;
+                player.squashY = 1;
+                player.jetpackTimer = 0;
+                player.magnetTimer = 0;
+                player.hasShield = false;
+                player.stunTimer = 0;
+                if (dangerBanner) dangerBanner.classList.add('hidden');
+                if (powerupHud) powerupHud.innerHTML = '';
+
+                // Podłoga startowa na samym dole
+                platforms.push({
+                    x: 0,
+                    y: HEIGHT - 40,
+                    width: WIDTH,
+                    height: 40,
+                    type: 'FLOOR',
+                    vx: 0,
+                    broken: false,
+                    hasGift: false
+                });
+
+                // Pozycjonowanie gracza zawsze pewnie na samej dolnej podłodze
+                player.x = WIDTH / 2 - PLAYER_W / 2;
+                player.y = HEIGHT - 40 - PLAYER_H;
+                player.vx = 0;
+                player.vy = 0;
+                player.facingLeft = false;
+                player.hasDoubleJump = true;
+                updateDoubleJumpUI();
+
+                // Lawina zaczyna tuż pod podłogą startową
+                avalancheY = HEIGHT + 35;
+
+                // Generowanie pierwszych platform w zasięgu skoku
+                lastSolidPlatformX = WIDTH / 2 - 39;
+                highestPlatformY = HEIGHT - 114;
+                while (highestPlatformY > -200) {
+                    spawnPlatform(highestPlatformY);
+                    highestPlatformY -= 74 + Math.random() * 24;
+                }
+            }
+
+            // =========================================================================
+            // 5. AKTUALIZACJA LOGIKI GRY
+            // =========================================================================
+            function update(dt) {
+                snowflakes.forEach(s => {
+                    s.y += s.vy * dt;
+                    s.x += s.vx * dt;
+                    if (s.y > HEIGHT) {
+                        s.y = -5;
+                        s.x = Math.random() * WIDTH;
+                    }
+                    if (s.x < 0) s.x = WIDTH;
+                    if (s.x > WIDTH) s.x = 0;
+                });
+
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.vy += 400 * dt;
+                    p.life -= dt;
+                    if (p.life <= 0) particles.splice(i, 1);
+                }
+
+                for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                    const ft = floatingTexts[i];
+                    ft.y -= 42 * dt;
+                    ft.life -= dt;
+                    if (ft.life <= 0) floatingTexts.splice(i, 1);
+                }
+
+                if (screenShake > 0) {
+                    screenShake = Math.max(0, screenShake - 28 * dt);
+                }
+
+                player.squashX += (1 - player.squashX) * Math.min(1, 14 * dt);
+                player.squashY += (1 - player.squashY) * Math.min(1, 14 * dt);
+
+                if (gameState !== 'PLAYING') return;
+
+                if (player.stunTimer > 0) {
+                    player.stunTimer = Math.max(0, player.stunTimer - dt);
+                }
+
+                const speedFactor = player.stunTimer > 0 ? 0.35 : 1;
+                if (keys.left && !keys.right) {
+                    player.vx = -player.moveSpeed * speedFactor;
+                    player.facingLeft = true;
+                } else if (keys.right && !keys.left) {
+                    player.vx = player.moveSpeed * speedFactor;
+                    player.facingLeft = false;
+                } else {
+                    player.vx = 0;
+                }
+
+                player.x += player.vx * dt;
+
+                if (player.x + PLAYER_W < 0) {
+                    player.x = WIDTH;
+                } else if (player.x > WIDTH) {
+                    player.x = -PLAYER_W;
+                }
+
+                if (player.jetpackTimer > 0) {
+                    player.jetpackTimer = Math.max(0, player.jetpackTimer - dt);
+                    player.vy = -860;
+                    player.hasDoubleJump = true;
+                    updateDoubleJumpUI();
+                    if (Math.random() < 0.75) {
+                        spawnParticles(player.x + PLAYER_W / 2, player.y + PLAYER_H, Math.random() < 0.5 ? '#f97316' : '#facc15', 2);
+                    }
+                } else {
+                    player.vy += player.gravity * dt;
+                }
+
+                if (player.magnetTimer > 0) {
+                    player.magnetTimer = Math.max(0, player.magnetTimer - dt);
+                }
+
+                const prevBottom = player.y + PLAYER_H;
+                player.y += player.vy * dt;
+                const currBottom = player.y + PLAYER_H;
+
+                platforms.forEach(p => {
+                    if (p.type === 'MOVING' && !p.broken) {
+                        p.x += p.vx * dt;
+                        if (p.x <= 8) {
+                            p.x = 8;
+                            p.vx = Math.abs(p.vx);
+                        } else if (p.x + p.width >= WIDTH - 8) {
+                            p.x = WIDTH - 8 - p.width;
+                            p.vx = -Math.abs(p.vx);
+                        }
+                    }
+
+                    if (p.hasGift && !p.broken) {
+                        const giftX = p.x + p.width / 2 - 10;
+                        const giftY = p.y - 20;
+                        if (
+                            player.x < giftX + 20 &&
+                            player.x + PLAYER_W > giftX &&
+                            player.y < giftY + 20 &&
+                            player.y + PLAYER_H > giftY
+                        ) {
+                            p.hasGift = false;
+                            bonusScore += 150;
+                            runCoins += 5;
+                            totalCoins += 5;
+                            saveShopData();
+                            updateShopUI();
+                            audio.playGift();
+                            addFloatingText(giftX + 10, giftY - 8, '+5●', '#facc15');
+                            spawnParticles(giftX + 10, giftY + 10, '#facc15', 14);
+                        }
+                    }
+                });
+
+                coins.forEach(c => {
+                    if (c.collected) return;
+                    c.bobPhase += 5 * dt;
+
+                    if (player.magnetTimer > 0) {
+                        const dx = (player.x + PLAYER_W / 2) - (c.x + c.size / 2);
+                        const dy = (player.y + PLAYER_H / 2) - (c.y + c.size / 2);
+                        const dist = Math.hypot(dx, dy);
+                        if (dist < 220 && dist > 1) {
+                            c.x += (dx / dist) * 420 * dt;
+                            c.y += (dy / dist) * 420 * dt;
+                        }
+                    }
+
+                    if (
+                        player.x < c.x + c.size &&
+                        player.x + PLAYER_W > c.x &&
+                        player.y < c.y + c.size &&
+                        player.y + PLAYER_H > c.y
+                    ) {
+                        c.collected = true;
+                        runCoins += 1;
+                        totalCoins += 1;
+                        bonusScore += 25;
+                        saveShopData();
+                        updateShopUI();
+                        audio.playCoin();
+                        spawnParticles(c.x + 9, c.y + 9, '#facc15', 8);
+                    }
+                });
+
+                powerups.forEach(pw => {
+                    if (pw.collected) return;
+                    pw.bobPhase += 4.5 * dt;
+                    if (
+                        player.x < pw.x + pw.size &&
+                        player.x + PLAYER_W > pw.x &&
+                        player.y < pw.y + pw.size &&
+                        player.y + PLAYER_H > pw.y
+                    ) {
+                        pw.collected = true;
+                        audio.playPowerup();
+                        if (pw.type === 'JETPACK') {
+                            player.jetpackTimer = 2.6;
+                            addFloatingText(pw.x + 10, pw.y - 10, 'JETPACK!', '#fb923c');
+                            spawnParticles(pw.x + 10, pw.y + 10, '#f97316', 16);
+                        } else if (pw.type === 'MAGNET') {
+                            player.magnetTimer = 8.0;
+                            addFloatingText(pw.x + 10, pw.y - 10, t().magnetPop, '#e879f9');
+                            spawnParticles(pw.x + 10, pw.y + 10, '#e879f9', 16);
+                        } else if (pw.type === 'SHIELD') {
+                            player.hasShield = true;
+                            addFloatingText(pw.x + 10, pw.y - 10, t().shieldPop, '#38bdf8');
+                            spawnParticles(pw.x + 10, pw.y + 10, '#38bdf8', 16);
+                        }
+                    }
+                });
+
+                if (player.vy > 0) {
+                    const footLeft = player.x + 7;
+                    const footRight = player.x + PLAYER_W - 7;
+
+                    for (let i = 0; i < platforms.length; i++) {
+                        const p = platforms[i];
+                        if (p.broken) continue;
+
+                        if (
+                            footRight > p.x &&
+                            footLeft < p.x + p.width &&
+                            prevBottom <= p.y + 10 &&
+                            currBottom >= p.y
+                        ) {
+                            player.y = p.y - PLAYER_H;
+                            player.hasDoubleJump = true;
+                            updateDoubleJumpUI();
+
+                            if (p.y < lastBounceY - 35) {
+                                comboCount++;
+                                lastBounceY = p.y;
+                                if (comboCount >= 3) {
+                                    const comboBonus = comboCount * 15;
+                                    bonusScore += comboBonus;
+                                    if (comboCount % 3 === 0) {
+                                        addFloatingText(player.x + PLAYER_W / 2, player.y - 14, `x${comboCount}`, '#4ade80');
+                                    }
+                                }
+                            } else if (p.y > lastBounceY + 20) {
+                                comboCount = 0;
+                                lastBounceY = p.y;
+                            }
+
+                            if (p.type === 'FRAGILE') {
+                                p.broken = true;
+                                player.vy = player.jumpVelocity * 0.85;
+                                player.squashX = 1.25;
+                                player.squashY = 0.78;
+                                triggerShake(4);
+                                audio.playBreak();
+                                spawnParticles(p.x + p.width / 2, p.y + 6, '#facc15', 12);
+                            } else if (p.type === 'SPRING') {
+                                player.vy = player.springVelocity;
+                                player.squashX = 0.72;
+                                player.squashY = 1.34;
+                                triggerShake(6);
+                                audio.playSpring();
+                                spawnParticles(p.x + p.width / 2, p.y, '#ef4444', 14);
+                            } else {
+                                player.vy = player.jumpVelocity;
+                                player.squashX = 1.22;
+                                player.squashY = 0.80;
+                                audio.playJump();
+                                spawnParticles(player.x + PLAYER_W / 2, p.y, '#ffffff', 6);
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                const targetCameraY = player.y - HEIGHT * 0.42;
+                if (targetCameraY < cameraY) {
+                    cameraY = targetCameraY;
+                }
+
+                const currentAltitude = Math.max(0, Math.floor(-cameraY / 10));
+                if (currentAltitude > maxAltitude) {
+                    maxAltitude = currentAltitude;
+                }
+                score = maxAltitude + bonusScore;
+                scoreDisplay.textContent = String(score).padStart(5, '0');
+
+                while (highestPlatformY > cameraY - 120) {
+                    spawnPlatform(highestPlatformY);
+                    const difficulty = Math.min(1, maxAltitude / 6200);
+                    const gap = 74 + difficulty * 18 + Math.random() * 22;
+                    highestPlatformY -= gap;
+                }
+
+                const difficulty = Math.min(1, maxAltitude / 6200);
+                avalancheSpeed = 95 + difficulty * 135;
+                avalancheY -= avalancheSpeed * dt;
+
+                const maxAvalancheLag = cameraY + HEIGHT + 145;
+                if (avalancheY > maxAvalancheLag) {
+                    avalancheY = maxAvalancheLag;
+                }
+
+                // Spadające sople lodu od 300m wysokości
+                if (maxAltitude >= 300) {
+                    icicleSpawnTimer -= dt;
+                    if (icicleSpawnTimer <= 0) {
+                        const targetX = Math.max(16, Math.min(WIDTH - 28, player.x + (Math.random() - 0.5) * 140));
+                        icicles.push({
+                            x: targetX,
+                            y: cameraY - 40,
+                            w: 12,
+                            h: 24,
+                            vy: 260 + difficulty * 190,
+                            warnTimer: 0.75
+                        });
+                        icicleSpawnTimer = Math.max(0.85, 2.3 - difficulty * 1.35);
+                    }
+                }
+
+                for (let i = icicles.length - 1; i >= 0; i--) {
+                    const ic = icicles[i];
+                    if (ic.warnTimer > 0) {
+                        ic.warnTimer -= dt;
+                        ic.y = cameraY - 30;
+                        continue;
+                    }
+                    ic.y += ic.vy * dt;
+
+                    // Kolizja sopla z graczem
+                    if (
+                        player.jetpackTimer <= 0 &&
+                        player.x + 6 < ic.x + ic.w &&
+                        player.x + PLAYER_W - 6 > ic.x &&
+                        player.y + 4 < ic.y + ic.h &&
+                        player.y + PLAYER_H > ic.y
+                    ) {
+                        icicles.splice(i, 1);
+                        spawnParticles(ic.x + 6, ic.y + 12, '#7dd3fc', 14);
+                        if (player.hasShield) {
+                            player.hasShield = false;
+                            audio.playShieldSave();
+                            triggerShake(6);
+                            addFloatingText(player.x + PLAYER_W / 2, player.y - 12, t().shieldPop, '#38bdf8');
+                        } else {
+                            player.vy = Math.max(player.vy, 280);
+                            player.stunTimer = 0.45;
+                            comboCount = 0;
+                            audio.playBreak();
+                            triggerShake(8);
+                            addFloatingText(player.x + PLAYER_W / 2, player.y - 12, t().icicleHitPop, '#38bdf8');
+                        }
+                        continue;
+                    }
+
+                    if (ic.y > avalancheY + 40) {
+                        icicles.splice(i, 1);
+                    }
+                }
+
+                const distToAvalanche = avalancheY - (player.y + PLAYER_H);
+                if (dangerBanner) {
+                    if (distToAvalanche > 0 && distToAvalanche < 145) {
+                        dangerBanner.classList.remove('hidden');
+                    } else {
+                        dangerBanner.classList.add('hidden');
+                    }
+                }
+
+                if (powerupHud) {
+                    const badges = [];
+                    if (player.jetpackTimer > 0) badges.push(`<span class="bg-orange-600/90 border border-amber-300 text-white text-[8px] px-1.5 py-0.5 rounded">🚀 ${player.jetpackTimer.toFixed(1)}s</span>`);
+                    if (player.magnetTimer > 0) badges.push(`<span class="bg-fuchsia-700/90 border border-fuchsia-300 text-white text-[8px] px-1.5 py-0.5 rounded">🧲 ${player.magnetTimer.toFixed(1)}s</span>`);
+                    if (player.hasShield) badges.push(`<span class="bg-sky-600/90 border border-sky-200 text-white text-[8px] px-1.5 py-0.5 rounded">${t().shieldHud}</span>`);
+                    if (comboCount >= 3) badges.push(`<span class="bg-emerald-600/90 border border-emerald-200 text-white text-[8px] px-1.5 py-0.5 rounded">🔥 x${comboCount}</span>`);
+                    powerupHud.innerHTML = badges.join('');
+                }
+
+                platforms = platforms.filter(p => p.y < avalancheY + 120);
+                coins = coins.filter(c => !c.collected && c.y < avalancheY + 120);
+                powerups = powerups.filter(pw => !pw.collected && pw.y < avalancheY + 120);
+
+                if (player.y + PLAYER_H >= avalancheY) {
+                    if (player.hasShield) {
+                        player.hasShield = false;
+                        player.vy = -1050;
+                        player.hasDoubleJump = true;
+                        avalancheY = Math.max(avalancheY + 140, player.y + 180);
+                        triggerShake(12);
+                        audio.playShieldSave();
+                        addFloatingText(player.x + PLAYER_W / 2, player.y - 16, t().shieldPop, '#38bdf8');
+                        spawnParticles(player.x + PLAYER_W / 2, player.y + PLAYER_H, '#38bdf8', 26);
+                        updateDoubleJumpUI();
+                    } else {
+                        triggerGameOver();
+                    }
+                }
+            }
+
+            function startGame() {
+                audio.init();
+                initLevel();
+                gameState = 'PLAYING';
+                startOverlay.classList.add('hidden');
+                pauseOverlay.classList.add('hidden');
+                gameOverOverlay.classList.add('hidden');
+                newRecordBadge.classList.add('hidden');
+                scoreDisplay.textContent = '00000';
+                audio.startMusic();
+                lastTimestamp = performance.now();
+            }
+
+            function togglePause() {
+                if (gameState === 'PLAYING') {
+                    gameState = 'PAUSED';
+                    pauseOverlay.classList.remove('hidden');
+                    audio.stopMusic();
+                } else if (gameState === 'PAUSED') {
+                    gameState = 'PLAYING';
+                    pauseOverlay.classList.add('hidden');
+                    audio.startMusic();
+                    lastTimestamp = performance.now();
+                }
+            }
+
+            function returnToMainMenu() {
+                gameState = 'START';
+                audio.stopMusic();
+                pauseOverlay.classList.add('hidden');
+                gameOverOverlay.classList.add('hidden');
+                startOverlay.classList.remove('hidden');
+                switchMenuTab('play');
+                initLevel();
+            }
+
+            function triggerGameOver() {
+                gameState = 'GAMEOVER';
+                audio.stopMusic();
+                audio.playGameOver();
+                if (dangerBanner) dangerBanner.classList.add('hidden');
+
+                let isNewRecord = false;
+                if (score > highScore) {
+                    highScore = score;
+                    saveHighScore(highScore);
+                    highScoreDisplay.textContent = String(highScore).padStart(5, '0');
+                    isNewRecord = true;
+                }
+
+                finalScoreDisplay.textContent = String(score).padStart(5, '0');
+                earnedCoinsDisplay.textContent = `+${runCoins} ●`;
+                finalHighScoreDisplay.textContent = String(highScore).padStart(5, '0');
+                if (isNewRecord) {
+                    newRecordBadge.classList.remove('hidden');
+                } else {
+                    newRecordBadge.classList.add('hidden');
+                }
+
+                gameOverOverlay.classList.remove('hidden');
+            }
+
+            // =========================================================================
+            // 6. RYSOWANIE SCENY PIXEL ART 8-BIT
+            // =========================================================================
+            function getActiveSkinMatrix() {
+                switch (currentSkin) {
+                    case 'elf': return ELF_SPRITE;
+                    case 'grinch': return GRINCH_SPRITE;
+                    case 'snowman': return SNOWMAN_SPRITE;
+                    case 'reindeer': return REINDEER_SPRITE;
+                    case 'ginger': return GINGER_SPRITE;
+                    case 'wizard': return WIZARD_SPRITE;
+                    default: return SANTA_SPRITE;
+                }
+            }
+
+            function drawBackground() {
+                const timeSec = performance.now() * 0.001;
+
+                // Czyste niebo dopasowane do wybranego motywu
+                const grad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+                if (currentTheme === 'sunset') {
+                    grad.addColorStop(0, '#1e1b4b');
+                    grad.addColorStop(0.5, '#9d174d');
+                    grad.addColorStop(1, '#ea580c');
+                } else if (currentTheme === 'aurora') {
+                    grad.addColorStop(0, '#020617');
+                    grad.addColorStop(0.55, '#06282e');
+                    grad.addColorStop(1, '#0f172a');
+                } else {
+                    grad.addColorStop(0, '#020617');
+                    grad.addColorStop(0.55, '#0f172a');
+                    grad.addColorStop(1, '#1e1b4b');
+                }
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+                // Migoczące gwiazdy 8-bit
+                stars.forEach(st => {
+                    const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(timeSec * 2.4 + st.blink));
+                    ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+                    ctx.fillRect(Math.round(st.x), Math.round(st.y), st.size, st.size);
+                });
+            }
+
+            function drawPlatforms() {
+                platforms.forEach(p => {
+                    if (p.broken) return;
+                    const screenY = Math.round(p.y - cameraY);
+                    if (screenY < -40 || screenY > HEIGHT + 40) return;
+                    const px = Math.round(p.x);
+
+                    if (p.type === 'FLOOR') {
+                        ctx.fillStyle = '#f8fafc';
+                        ctx.fillRect(px, screenY, p.width, 12);
+                        ctx.fillStyle = '#cbd5e1';
+                        ctx.fillRect(px, screenY + 12, p.width, p.height - 12);
+                        ctx.fillStyle = '#dc2626';
+                        ctx.fillRect(px, screenY + 10, p.width, 4);
+                    } else if (p.type === 'FRAGILE') {
+                        ctx.fillStyle = '#d97706';
+                        ctx.fillRect(px, screenY, p.width, p.height);
+                        ctx.fillStyle = '#fbbf24';
+                        ctx.fillRect(px, screenY, p.width, 4);
+                        ctx.fillStyle = '#451a03';
+                        ctx.fillRect(px + Math.floor(p.width * 0.35), screenY + 2, 3, 10);
+                        ctx.fillRect(px + Math.floor(p.width * 0.68), screenY + 4, 3, 10);
+                    } else if (p.type === 'SPRING') {
+                        ctx.fillStyle = '#f8fafc';
+                        ctx.fillRect(px, screenY + 4, p.width, p.height - 4);
+                        ctx.fillStyle = '#ef4444';
+                        ctx.fillRect(px + Math.floor(p.width / 2) - 9, screenY - 6, 18, 6);
+                        ctx.fillStyle = '#facc15';
+                        ctx.fillRect(px + Math.floor(p.width / 2) - 6, screenY - 2, 12, 6);
+                    } else if (p.type === 'MOVING') {
+                        ctx.fillStyle = '#0284c7';
+                        ctx.fillRect(px, screenY, p.width, p.height);
+                        ctx.fillStyle = '#7dd3fc';
+                        ctx.fillRect(px, screenY, p.width, 5);
+                        ctx.fillStyle = '#e0f2fe';
+                        ctx.fillRect(px + 4, screenY + 2, 8, 2);
+                        ctx.fillRect(px + p.width - 12, screenY + 2, 8, 2);
+                    } else {
+                        ctx.fillStyle = '#15803d';
+                        ctx.fillRect(px, screenY + 5, p.width, p.height - 5);
+                        ctx.fillStyle = '#f8fafc';
+                        ctx.fillRect(px, screenY, p.width, 6);
+                        ctx.fillStyle = '#ef4444';
+                        ctx.fillRect(px + 8, screenY + 7, 4, 4);
+                        ctx.fillRect(px + p.width - 14, screenY + 8, 4, 4);
+                    }
+
+                    if (p.hasGift) {
+                        drawSprite(ctx, GIFT_BONUS_SPRITE, px + Math.floor(p.width / 2) - 10, screenY - 20, 3);
+                    }
+                });
+            }
+
+            function drawCoins() {
+                coins.forEach(c => {
+                    if (c.collected) return;
+                    const bobY = Math.sin(c.bobPhase) * 3;
+                    const screenY = Math.round(c.y - cameraY + bobY);
+                    if (screenY < -30 || screenY > HEIGHT + 30) return;
+                    drawSprite(ctx, COIN_SPRITE, Math.round(c.x), screenY, 2.25);
+                });
+            }
+
+            function drawPowerups() {
+                powerups.forEach(pw => {
+                    if (pw.collected) return;
+                    const bobY = Math.sin(pw.bobPhase) * 3.5;
+                    const screenY = Math.round(pw.y - cameraY + bobY);
+                    if (screenY < -30 || screenY > HEIGHT + 30) return;
+                    const sprite = pw.type === 'JETPACK' ? JETPACK_SPRITE : (pw.type === 'MAGNET' ? MAGNET_SPRITE : SHIELD_SPRITE);
+                    drawSprite(ctx, sprite, Math.round(pw.x), screenY, 3);
+                });
+            }
+
+            function drawPlayer() {
+                const px = Math.round(player.x + PLAYER_W / 2);
+                const py = Math.round(player.y - cameraY + PLAYER_H);
+
+                ctx.save();
+                ctx.translate(px, py);
+                ctx.scale(player.squashX, player.squashY);
+                drawSprite(ctx, getActiveSkinMatrix(), -PLAYER_W / 2, -PLAYER_H, PLAYER_SCALE, player.facingLeft);
+
+                if (player.hasShield) {
+                    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(-PLAYER_W / 2 - 4, -PLAYER_H - 4, PLAYER_W + 8, PLAYER_H + 8);
+                }
+
+                if (player.jetpackTimer > 0) {
+                    ctx.fillStyle = '#f97316';
+                    ctx.fillRect(-PLAYER_W / 2 - 6, -PLAYER_H + 14, 6, 16);
+                    ctx.fillStyle = '#facc15';
+                    ctx.fillRect(-PLAYER_W / 2 - 5, -PLAYER_H + 30, 4, 8 + Math.round(Math.random() * 6));
+                }
+
+                if (player.hasDoubleJump && gameState === 'PLAYING') {
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fillRect(-8, 3, 16, 3);
+                }
+
+                if (player.stunTimer > 0 && Math.floor(performance.now() / 60) % 2 === 0) {
+                    ctx.fillStyle = 'rgba(125, 211, 252, 0.45)';
+                    ctx.fillRect(-PLAYER_W / 2, -PLAYER_H, PLAYER_W, PLAYER_H);
+                }
+                ctx.restore();
+            }
+
+            function drawIcicles() {
+                icicles.forEach(ic => {
+                    const ix = Math.round(ic.x);
+                    if (ic.warnTimer > 0) {
+                        // Ostrzeżenie na górze ekranu przed spadającym soplem
+                        if (Math.floor(performance.now() / 80) % 2 === 0) {
+                            ctx.fillStyle = '#ef4444';
+                            ctx.fillRect(ix + 1, 6, 10, 4);
+                            ctx.fillRect(ix + 3, 10, 6, 4);
+                            ctx.fillRect(ix + 5, 14, 2, 4);
+                        }
+                        return;
+                    }
+
+                    const iy = Math.round(ic.y - cameraY);
+                    if (iy < -40 || iy > HEIGHT + 40) return;
+
+                    // Pikselowy sopel lodu 8-bit
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fillRect(ix, iy, 12, 8);
+                    ctx.fillRect(ix + 2, iy + 8, 8, 8);
+                    ctx.fillRect(ix + 4, iy + 16, 4, 8);
+
+                    ctx.fillStyle = '#e0f2fe';
+                    ctx.fillRect(ix + 2, iy + 1, 3, 12);
+                });
+            }
+
+            function drawAvalanche() {
+                const screenAvaY = Math.round(avalancheY - cameraY);
+                if (screenAvaY > HEIGHT + 60) return;
+
+                const timeSec = performance.now() * 0.001;
+                const step = 8;
+
+                // Bazowa masa śniegu poniżej grzbietu fali
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(0, screenAvaY + 12, WIDTH, HEIGHT - screenAvaY + 140);
+
+                // Falujący, wielowarstwowy grzbiet lawiny w stylu 8-bit
+                for (let x = 0; x < WIDTH; x += step) {
+                    const wave1 = Math.sin(x * 0.032 + timeSec * 5.2) * 9;
+                    const wave2 = Math.cos(x * 0.075 - timeSec * 8.0) * 4.5;
+                    const crestOffset = Math.round((wave1 + wave2) / 2) * 2;
+                    const topY = screenAvaY + crestOffset;
+
+                    // Główny korpus fali śnieżnej
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.fillRect(x, topY, step, 28);
+
+                    // Śnieżna grzywka na samej górze fali
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(x, topY - 4, step, 8);
+
+                    // Cień pod grzywkiem nadający falom głębi i ruchu
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.fillRect(x, topY + 6, step, 5);
+                }
+            }
+
+            function drawParticlesAndTexts() {
+                particles.forEach(p => {
+                    const py = Math.round(p.y - cameraY);
+                    if (py < -20 || py > HEIGHT + 20) return;
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(Math.round(p.x), py, p.size, p.size);
+                });
+
+                ctx.font = 'bold 9px "Press Start 2P", monospace';
+                ctx.textAlign = 'center';
+                floatingTexts.forEach(ft => {
+                    const fy = Math.round(ft.y - cameraY);
+                    if (fy < -20 || fy > HEIGHT + 20) return;
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillText(ft.text, Math.round(ft.x) + 1, fy + 1);
+                    ctx.fillStyle = ft.color;
+                    ctx.fillText(ft.text, Math.round(ft.x), fy);
+                });
+            }
+
+            function drawSnow() {
+                ctx.fillStyle = '#ffffff';
+                snowflakes.forEach(s => {
+                    ctx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
+                });
+            }
+
+            function render() {
+                ctx.save();
+                if (screenShake > 0) {
+                    const sx = Math.round((Math.random() - 0.5) * screenShake * 2);
+                    const sy = Math.round((Math.random() - 0.5) * screenShake * 2);
+                    ctx.translate(sx, sy);
+                }
+                drawBackground();
+                drawPlatforms();
+                drawCoins();
+                drawPowerups();
+                drawIcicles();
+                drawPlayer();
+                drawAvalanche();
+                drawParticlesAndTexts();
+                drawSnow();
+                ctx.restore();
+            }
+
+            // =========================================================================
+            // 7. GŁÓWNA PĘTLA GRY (REQUESTANIMATIONFRAME)
+            // =========================================================================
+            function gameLoop(timestamp) {
+                if (!lastTimestamp) lastTimestamp = timestamp;
+                const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+                lastTimestamp = timestamp;
+
+                update(dt);
+                render();
+
+                requestAnimationFrame(gameLoop);
+            }
+
+            // =========================================================================
+            // 8. OBSŁUGA ZAKŁADEK MENU / SKRZYNKI / SKLEPU / USTAWIEŃ / KLAWIATURY
+            // =========================================================================
+            const tabPlayBtn = document.getElementById('tabPlayBtn');
+            const tabShopBtn = document.getElementById('tabShopBtn');
+            const tabSettingsBtn = document.getElementById('tabSettingsBtn');
+            const playTabPanel = document.getElementById('playTabPanel');
+            const shopTabPanel = document.getElementById('shopTabPanel');
+            const settingsTabPanel = document.getElementById('settingsTabPanel');
+
+            function switchMenuTab(activeTab) {
+                playTabPanel.classList.add('hidden');
+                shopTabPanel.classList.add('hidden');
+                shopTabPanel.classList.remove('flex');
+                settingsTabPanel.classList.add('hidden');
+                settingsTabPanel.classList.remove('flex');
+
+                tabPlayBtn.className = 'btn-8bit bg-slate-700 text-slate-300 font-bold text-[9px] py-2 rounded';
+                tabShopBtn.className = 'btn-8bit bg-slate-700 text-slate-300 font-bold text-[9px] py-2 rounded';
+                tabSettingsBtn.className = 'btn-8bit bg-slate-700 text-slate-300 font-bold text-[9px] py-2 rounded';
+
+                if (activeTab === 'play') {
+                    playTabPanel.classList.remove('hidden');
+                    tabPlayBtn.className = 'btn-8bit bg-red-600 text-white font-bold text-[9px] py-2 rounded';
+                } else if (activeTab === 'shop') {
+                    updateShopUI();
+                    shopTabPanel.classList.remove('hidden');
+                    shopTabPanel.classList.add('flex');
+                    tabShopBtn.className = 'btn-8bit bg-amber-500 text-slate-950 font-bold text-[9px] py-2 rounded';
+                } else if (activeTab === 'settings') {
+                    settingsTabPanel.classList.remove('hidden');
+                    settingsTabPanel.classList.add('flex');
+                    tabSettingsBtn.className = 'btn-8bit bg-sky-500 text-slate-950 font-bold text-[9px] py-2 rounded';
+                }
+            }
+
+            if (tabPlayBtn && tabShopBtn && tabSettingsBtn) {
+                tabPlayBtn.addEventListener('click', () => switchMenuTab('play'));
+                tabShopBtn.addEventListener('click', () => switchMenuTab('shop'));
+                tabSettingsBtn.addEventListener('click', () => switchMenuTab('settings'));
+            }
+
+            const langPlBtn = document.getElementById('langPlBtn');
+            const langEnBtn = document.getElementById('langEnBtn');
+            if (langPlBtn && langEnBtn) {
+                langPlBtn.addEventListener('click', () => {
+                    currentLang = 'pl';
+                    saveShopData();
+                    applyLanguage();
+                    audio.playJump();
+                });
+                langEnBtn.addEventListener('click', () => {
+                    currentLang = 'en';
+                    saveShopData();
+                    applyLanguage();
+                    audio.playJump();
+                });
+            }
+
+            const openCrateBtn = document.getElementById('openCrateBtn');
+            const crateAnimationBox = document.getElementById('crateAnimationBox');
+            if (openCrateBtn && crateAnimationBox) {
+                openCrateBtn.addEventListener('click', () => {
+                    if (isOpeningCrate) return;
+                    const CRATE_COST = 20;
+                    if (totalCoins < CRATE_COST) {
+                        showShopMessage(t().needCoins(CRATE_COST));
+                        return;
+                    }
+
+                    audio.init();
+                    totalCoins -= CRATE_COST;
+                    saveShopData();
+                    updateShopUI();
+                    isOpeningCrate = true;
+                    openCrateBtn.disabled = true;
+                    openCrateBtn.classList.add('opacity-50');
+
+                    let ticks = 0;
+                    const maxTicks = 14;
+                    const spinTimer = setInterval(() => {
+                        const previewItem = ALL_CRATE_SKINS[ticks % ALL_CRATE_SKINS.length];
+                        const previewName = t().skins[previewItem.id];
+                        crateAnimationBox.textContent = `[ 🎁 ${previewName} ]`;
+                        audio.playCrateTick();
+                        ticks++;
+
+                        if (ticks >= maxTicks) {
+                            clearInterval(spinTimer);
+                            const wonItem = ALL_CRATE_SKINS[Math.floor(Math.random() * ALL_CRATE_SKINS.length)];
+                            const wonName = t().skins[wonItem.id];
+                            audio.playCrateWin();
+
+                            if (!unlockedSkins.includes(wonItem.id)) {
+                                unlockedSkins.push(wonItem.id);
+                                currentSkin = wonItem.id;
+                                crateAnimationBox.textContent = t().crateNew(wonName);
+                                showShopMessage(t().crateNewMsg(wonName));
+                            } else {
+                                totalCoins += 10;
+                                currentSkin = wonItem.id;
+                                crateAnimationBox.textContent = t().crateDup(wonName);
+                                showShopMessage(t().crateDupMsg);
+                            }
+
+                            saveShopData();
+                            updateShopUI();
+                            isOpeningCrate = false;
+                            openCrateBtn.disabled = false;
+                            openCrateBtn.classList.remove('opacity-50');
+                        }
+                    }, 85);
+                });
+            }
+
+            document.querySelectorAll('.skin-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const skinId = btn.dataset.skin;
+                    if (unlockedSkins.includes(skinId)) {
+                        currentSkin = skinId;
+                        saveShopData();
+                        updateShopUI();
+                        audio.playJump();
+                    } else {
+                        showShopMessage(t().crateOnlyMsg);
+                    }
+                });
+            });
+
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const themeId = btn.dataset.theme;
+                    const price = parseInt(btn.dataset.price || '0', 10);
+                    if (unlockedThemes.includes(themeId)) {
+                        currentTheme = themeId;
+                        saveShopData();
+                        updateShopUI();
+                        audio.playJump();
+                    } else if (totalCoins >= price) {
+                        totalCoins -= price;
+                        unlockedThemes.push(themeId);
+                        currentTheme = themeId;
+                        saveShopData();
+                        updateShopUI();
+                        audio.playGift();
+                        showShopMessage(t().themeUnlockedMsg);
+                    } else {
+                        showShopMessage(t().needCoins(price));
+                    }
+                });
+            });
+
+            window.addEventListener('keydown', (e) => {
+                audio.init();
+                if (gameState === 'PLAYING' && !audio.bgmInterval && !audio.musicMuted) {
+                    audio.startMusic();
+                }
+
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                    keys.left = true;
+                } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                    keys.right = true;
+                } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                    e.preventDefault();
+                    if (gameState === 'START' || gameState === 'GAMEOVER') {
+                        startGame();
+                    } else if (gameState === 'PLAYING') {
+                        triggerDoubleJump();
+                    }
+                } else if (e.code === 'KeyE') {
+                    if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+                        togglePause();
+                    }
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                    keys.left = false;
+                } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                    keys.right = false;
+                }
+            });
+
+            function bindTouchButton(btn, direction) {
+                const press = (e) => {
+                    e.preventDefault();
+                    audio.init();
+                    keys[direction] = true;
+                };
+                const release = (e) => {
+                    e.preventDefault();
+                    keys[direction] = false;
+                };
+                btn.addEventListener('touchstart', press, { passive: false });
+                btn.addEventListener('touchend', release, { passive: false });
+                btn.addEventListener('touchcancel', release, { passive: false });
+                btn.addEventListener('mousedown', press);
+                btn.addEventListener('mouseup', release);
+                btn.addEventListener('mouseleave', release);
+            }
+
+            bindTouchButton(leftTouchBtn, 'left');
+            bindTouchButton(rightTouchBtn, 'right');
+
+            if (doubleJumpBtn) {
+                const pressDoubleJump = (e) => {
+                    e.preventDefault();
+                    audio.init();
+                    triggerDoubleJump();
+                };
+                doubleJumpBtn.addEventListener('touchstart', pressDoubleJump, { passive: false });
+                doubleJumpBtn.addEventListener('mousedown', pressDoubleJump);
+            }
+
+            startBtn.addEventListener('click', startGame);
+            restartBtn.addEventListener('click', startGame);
+            resumeBtn.addEventListener('click', togglePause);
+            pauseMenuBtn.addEventListener('click', returnToMainMenu);
+            gameOverMenuBtn.addEventListener('click', returnToMainMenu);
+
+            if (musicBtn) {
+                musicBtn.addEventListener('click', () => {
+                    audio.init();
+                    audio.musicMuted = !audio.musicMuted;
+                    musicBtn.textContent = audio.musicMuted ? 'OFF' : 'ON';
+                    musicBtn.className = audio.musicMuted
+                        ? 'btn-8bit bg-red-700 text-white border border-red-400 rounded px-3 py-1.5 text-[9px] font-bold'
+                        : 'btn-8bit bg-emerald-600 text-white border border-emerald-300 rounded px-3 py-1.5 text-[9px] font-bold';
+                    if (audio.musicMuted) {
+                        audio.stopMusic();
+                    } else if (gameState === 'PLAYING') {
+                        audio.startMusic();
+                    }
+                });
+            }
+
+            muteBtn.addEventListener('click', () => {
+                audio.init();
+                audio.muted = !audio.muted;
+                muteBtn.textContent = audio.muted ? 'OFF' : 'ON';
+                muteBtn.className = audio.muted
+                    ? 'btn-8bit bg-red-700 text-white border border-red-400 rounded px-3 py-1.5 text-[9px] font-bold'
+                    : 'btn-8bit bg-emerald-600 text-white border border-emerald-300 rounded px-3 py-1.5 text-[9px] font-bold';
+            });
+
+            window.addEventListener('pointerdown', () => {
+                audio.init();
+                if (gameState === 'PLAYING' && !audio.bgmInterval && !audio.musicMuted) {
+                    audio.startMusic();
+                }
+            });
+
+            loadShopData();
+            applyLanguage();
+            initLevel();
+            requestAnimationFrame(gameLoop);
+        })();
+    </script>
+</body>
+</html>
